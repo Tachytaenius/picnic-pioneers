@@ -2,21 +2,21 @@ local info = {}
 
 info.valueNoiseInfo = {
 	{
-		countX = 27,
-		countY = 27,
-		countZ = 27
+		countX = 64,
+		countY = 64,
+		countZ = 64
 	},
 	{
-		countX = 27,
-		countY = 27,
-		countZ = 27
+		countX = 64,
+		countY = 64,
+		countZ = 64
 	}
 }
 
-local outputAmplifier = 10
+local outputAmplifier = 40
 info.constants = {
-	noise1Exponent = 80,
-	noise2Exponent = 80,
+	noise1Exponent = 100,
+	noise2Exponent = 100,
 	distExponent = 1,
 	outputAmplifier = outputAmplifier
 }

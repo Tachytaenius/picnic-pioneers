@@ -189,11 +189,11 @@ function consts.loadAll()
 
 	consts.starLayerChunkSize = 6e17
 	consts.maxStellarDensity = 4.72e-51 -- Stellar density near the sun
-	consts.galaxyLayerChunkSize = 1e25
-	consts.maxGalacticDensity = 1e-73
+	consts.galaxyLayerChunkSize = 2.5e25
+	consts.maxGalacticDensity = 5e-75
 	consts.galaxyGroupPosition = bm.vec3(0, 0, 0)
 	consts.galaxyGroupOrientation = mathsies.quat()
-	consts.galaxyGroupScale = 5e27 -- Object radii do not need to be precise like positions do
+	consts.galaxyGroupScale = 5e28 -- Object radii do not need to be precise like positions do
 	consts.galaxyGroupZScaleRatio = 1
 	consts.galaxyGroupShapeTypeName = "universeFilaments"
 	consts.galaxyGroupAttenuationShapeName = consts.noAttenuationShapeTypeName

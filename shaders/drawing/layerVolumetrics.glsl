@@ -96,12 +96,9 @@ ColourTransmittance getRayColourAndTransmittance(vec3 rayPosition, vec3 rayDirec
 		float emissionFadeMultiplier = 1.0;
 #endif
 
-		vec3 transmittanceThisStep = vec3(1.0);
-
 		VolumetricSample volumetricSample = sampleVolumetrics(samplePosition);
-		vec3 attenuation = volumetricSample.attenuation;
-		transmittanceThisStep *= exp(-attenuation * rayStepSize);
 
+		vec3 transmittanceThisStep = exp(-volumetricSample.attenuation * rayStepSize);
 		vec3 rayRadianceThisStep = rayStepSize * volumetricSample.emission * emissionFadeMultiplier;
 		totalRayRadiance = totalRayRadiance * transmittanceThisStep + rayRadianceThisStep;
 		totalTransmittance *= transmittanceThisStep;
