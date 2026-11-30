@@ -68,7 +68,6 @@ function game:initCelestial(initParams)
 	self.clearPointAttenuationTexture:setWrap("clamp", "clamp", "clamp")
 
 	self.miscPointAddShader = love.graphics.newComputeShader("shaders/drawing/miscPointAdd.glsl")
-	self.rotationReprojectionShader = love.graphics.newComputeShader("shaders/drawing/rotationReprojection.glsl")
 	self.reprojectionCopyShader = love.graphics.newComputeShader("shaders/drawing/reprojectionCopy.glsl")
 	self.applyTempTransmittanceShader = love.graphics.newComputeShader("shaders/drawing/applyTempTransmittance.glsl")
 

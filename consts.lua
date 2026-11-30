@@ -247,12 +247,8 @@ function consts.loadAll()
 	consts.shapeSlowdownIntegralDataCount = currentStart
 
 	consts.volumetricCanvasScale = 1
-	consts.volumetricMaxPixelAdditions = 255 -- Shouldn't go above 255
-	consts.volumetricPixelAdditionsToGetMinSteps = 4
-	consts.volumetricMinSteps = 8
-	consts.volumetricMaxSteps = 16
-	consts.volCamRotReprojAdditionsMul = 0.95
-	consts.volCamRotReprojMinAdditions = 16
+	consts.volumetricMaxStepsOld = 8
+	consts.volumetricMaxStepsNew = 32
 
 	consts.starParamCount = 2
 	consts.maxStarsPerSystem = 4

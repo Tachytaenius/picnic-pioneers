@@ -189,15 +189,23 @@ function love.draw()
 	end
 
 	state:draw()
-	love.graphics.print( -- TEMP
+	local info =
 		"fps: " .. love.timer.getFPS() .. "\n" ..
 		"x: " .. tostring(state.ship.position.x) .. "\n" ..
 		"y: " .. tostring(state.ship.position.y) .. "\n" ..
 		"z: " .. tostring(state.ship.position.z) .. "\n" ..
 		"base max speed: " .. state:getMaxMovementSpeed() .. "\n" ..
 		"radiance multiplier order: " .. math.floor(math.log10(consts.celestialRadianceMultiplier)) .. "\n" ..
-		"radiance multiplier: " .. consts.celestialRadianceMultiplier
-	)
+		"radiance multiplier: " .. consts.celestialRadianceMultiplier .. "\n"
+	local stats = love.graphics.getStats()
+	local lines = {}
+	for k, v in pairs(stats) do
+		table.insert(lines, k .. ": " .. v .. "\n")
+	end
+	table.sort(lines)
+	local str = table.concat(lines)
+	info = info .. str
+	love.graphics.print(info)
 end
 
 function love.resize(w, h)

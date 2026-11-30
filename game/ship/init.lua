@@ -25,13 +25,13 @@ function game:initShip()
 	self.players[1] = player1
 	table.insert(self.entities, player1)
 
-	table.insert(self.entities, {
-		position = mathsies.vec3(0, -1, 0),
-		orientation = mathsies.quat(),
-		scale = 12,
-		mesh = util.loadObj("art/shipTest/mesh.obj"),
-		albedo = self:newSpectralImageFromRGB("art/shipTest/texture.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(0, -1, 0),
+	-- 	orientation = mathsies.quat(),
+	-- 	scale = 12,
+	-- 	mesh = util.loadObj("art/shipTest/mesh.obj"),
+	-- 	albedo = self:newSpectralImageFromRGB("art/shipTest/texture.png")
+	-- })
 
 	-- table.insert(self.entities, {
 	-- 	position = mathsies.vec3(2, 0, 3),

@@ -2,9 +2,20 @@
 uniform uint rayStepsNoAdditions;
 uniform uint rayStepsMin;
 uniform uint additionCountToGetMin;
+
+uniform bool reprojecting;
+uniform mat4 reprojectMatrix;
+uniform sampler2D radianceIn;
+uniform sampler2D transmittanceIn;
+uniform float basePrevToNewLerp;
+
+uniform uint maxStepsOld;
+uniform uint maxStepsNew;
 #else
 uniform uint maxSteps;
 #endif
+
+uniform float prevToCurLerp;
 
 uniform vec3 baseEmission;
 uniform float attenuationMultiplier;
@@ -19,8 +30,6 @@ uniform layout(RESULT_CANVAS_FORMAT) image2D resultCanvas;
 uniform layout(rgba16f) image2D resultTransmittanceCanvas;
 
 uniform vec3 cameraPosition;
-
-uniform layout(r8ui) uimage2D additionCountCanvas;
 
 uniform vec3[4] preNormaliseCornerDirs;
 
@@ -126,6 +135,34 @@ void computemain() {
 	}
 #endif
 
+#ifdef INTENSITY_PRECALC
+		float lerpFactor = 1.0;
+		ivec3 writeCoord = ivec3(coord, curLayer);
+		vec4 inColour = vec4(0.0);
+		vec4 inTransmittance = vec4(0.0); // Assume 0 initially
+#else
+		float lerpFactor = basePrevToNewLerp;
+		ivec2 writeCoord = coord;
+		vec2 prevSampleCoord = (vec2(coord) + 0.5) / vec2(size) * 2.0 - 1.0;
+		vec4 inColour;
+		vec4 inTransmittance;
+		if (reprojecting) {
+			vec4 prePerspectiveDivide = reprojectMatrix * vec4(prevSampleCoord, -1.0, 1.0);
+			prevSampleCoord = prePerspectiveDivide.xy / prePerspectiveDivide.w * 0.5 + 0.5;
+
+			if (any(lessThan(prevSampleCoord, vec2(0.0))) || any(greaterThan(prevSampleCoord, vec2(1.0)))) {
+				// There is no previously accumulated information so make the ray anew
+				lerpFactor = 1.0;
+			} else {
+				inColour = texture(radianceIn, prevSampleCoord);
+				inTransmittance = texture(transmittanceIn, prevSampleCoord);
+			}
+		} else {
+			inColour = imageLoad(resultCanvas, writeCoord);
+			inTransmittance = imageLoad(resultTransmittanceCanvas, writeCoord);
+		}
+#endif
+
 #ifndef INTENSITY_PRECALC
 	vec2 mixFactor = (vec2(coord) + 0.5) / vec2(size);
 	vec3 direction = normalize(
@@ -136,15 +173,6 @@ void computemain() {
 		)
 	);
 
-	uint currentCount = imageLoad(additionCountCanvas, ivec2(coord)).r;
-	if (currentCount >= MAX_ADDITIONS) {
-		return;
-	}
-	float lerp = min(1.0, float(currentCount) / float(additionCountToGetMin));
-	uint maxSteps = uint(mix(rayStepsNoAdditions, rayStepsMin, lerp));
-	maxSteps = clamp(maxSteps, rayStepsMin, rayStepsNoAdditions); // Probably wholly unnecessary
-	imageStore(additionCountCanvas, ivec2(coord), uvec4(currentCount + 1, 0, 0, 1));
-
 	int x = coord.x;
 	int y = coord.y;
 	int w = size.x;
@@ -154,6 +182,7 @@ void computemain() {
 	// if (rayChance == 1.0 || hash11(chanceSeed) < rayChance) {
 		uint variationSeed = (pixelId + w * h) ^ raySeed;
 		float stepVariation = (hash11(variationSeed) - 0.5) * rayStepVariance + 0.5;
+		uint maxSteps = uint(mix(float(maxStepsOld), float(maxStepsNew), lerpFactor) + 0.5); // If a pixel is being entirely recomputed, then give it extra steps.
 #else
 		vec3 rand = hash33(ivec3(coord, directionGroup * LAYERS + curLayer));
 		vec2 posOnDisk = (vec2(coord) + rand.xy) / vec2(size) * 2.0 - 1.0;
@@ -175,20 +204,10 @@ void computemain() {
 
 		colour *= brightnessMultiplier;
 
-#ifdef INTENSITY_PRECALC
-		ivec3 writeCoord = ivec3(coord, curLayer);
-		vec4 inColour = vec4(0.0);
-		vec4 inTransmittance = vec4(0.0); // Assume 0 initially
-#else
-		ivec2 writeCoord = coord;
-		vec4 inColour = imageLoad(resultCanvas, writeCoord);
-		vec4 inTransmittance = imageLoad(resultTransmittanceCanvas, writeCoord);
-#endif
-
-		vec4 toWrite = vec4(colour + inColour.rgb, 0.0);
+		vec4 toWrite = mix(inColour, vec4(colour, 0.0), lerpFactor);
 		imageStore(resultCanvas, writeCoord, toWrite);
 
-		vec4 transmittanceToWrite = vec4(transmittance, 1.0) + inTransmittance;
+		vec4 transmittanceToWrite = mix(inTransmittance, vec4(transmittance, 1.0), lerpFactor);
 		imageStore(resultTransmittanceCanvas, writeCoord, transmittanceToWrite);
 	// }
 }

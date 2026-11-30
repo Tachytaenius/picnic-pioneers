@@ -158,30 +158,35 @@ function game:drawCelestialAndShip(POVEntity)
 
 		-- Volumetrics
 
+		local basePrevToNewLerp = 0.05
+		local resetVolumetrics = false
+		if pointLayer.newlyMadeVolumetricCanvasses then
+			resetVolumetrics = true
+			pointLayer.newlyMadeVolumetricCanvasses = false
+		end
+		local reprojecting = false
+		local reprojectionMatrix
 		if pointLayer.volumetricCanvasCameraInfo then
 			if
-				pointLayer.volumetricCanvasCameraInfo.position ~= cameraPositionFull or
-				-- pointLayer.volumetricCanvasCameraInfo.orientation ~= cameraOrientation or
 				pointLayer.volumetricCanvasCameraInfo.verticalFOV ~= cameraVerticalFOV or
 				pointLayer.volumetricCanvasCameraInfo.brightnessMultiplier ~= consts.celestialRadianceMultiplier
 			then
-				-- TODO: Figure out what to do when translating
-				local original = love.graphics.getCanvas()
-				love.graphics.setCanvas(pointLayer.volumetricCanvas)
-				love.graphics.clear(0, 0, 0, 0)
-				love.graphics.setCanvas(pointLayer.volumetricTransmittanceCanvas)
-				love.graphics.clear(0, 0, 0, 0) -- Start at 0 for averaging since there are no additions yet
-				love.graphics.setCanvas(pointLayer.volumetricAddCountCanvas)
-				love.graphics.clear(0, 0, 0, 0)
-				love.graphics.setCanvas(original)
+				resetVolumetrics = true
 			else
+				if pointLayer.volumetricCanvasCameraInfo.position ~= cameraPositionFull then
+					local distance = bm.mapm.tonumber(bm.vec3.distance(pointLayer.volumetricCanvasCameraInfo.position, cameraPositionFull))
+					local radius = math.min(parentObjectRadii.x, parentObjectRadii.y, parentObjectRadii.z) -- Unsure: Definitely min, not max?
+					local distanceRadius = distance / radius
+					local shapeDistAtReset = 5e-4
+					local toFullResetLerp = math.min(1, distanceRadius / shapeDistAtReset)
+					basePrevToNewLerp = (1 - toFullResetLerp) * basePrevToNewLerp + toFullResetLerp * 1
+				end
+
 				if pointLayer.volumetricCanvasCameraInfo.orientation ~= cameraOrientation then
 					self.reprojectionCopyShader:send("radianceIn", pointLayer.volumetricCanvas)
 					self.reprojectionCopyShader:send("transmittanceIn", pointLayer.volumetricTransmittanceCanvas)
-					self.reprojectionCopyShader:send("additionsIn", pointLayer.volumetricAddCountCanvas)
 					self.reprojectionCopyShader:send("radianceOut", self.screenCanvasses.tempVolumetricRadianceCanvas)
 					self.reprojectionCopyShader:send("transmittanceOut", self.screenCanvasses.tempVolumetricTransmittanceCanvas)
-					self.reprojectionCopyShader:send("additionsOut", self.screenCanvasses.tempVolumetricAddCountCanvas)
 					self.reprojectionCopyShader:send("size", {self.volumetricCanvasWidth, self.volumetricCanvasHeight})
 					local w, h = self.reprojectionCopyShader:getLocalThreadgroupSize()
 					love.graphics.dispatchThreadgroups(self.reprojectionCopyShader,
@@ -189,25 +194,12 @@ function game:drawCelestialAndShip(POVEntity)
 						math.ceil(self.volumetricCanvasHeight / h)
 					)
 
-					local first = mathsies.mat4.transform(mathsies.vec3(), mathsies.quat(), mathsies.vec3(1, -1, 1)) -- Why is this needed...
-					local reproject = mathsies.mat4.inverse(first) * pointLayer.volumetricCanvasCameraInfo.skyToClip * clipToSky * first
-					self.rotationReprojectionShader:send("reproject", {mathsies.mat4.components(reproject)})
-					self.rotationReprojectionShader:send("maxAdditions", consts.volumetricMaxPixelAdditions)
-					self.rotationReprojectionShader:send("additionsMultiplier", consts.volCamRotReprojAdditionsMul)
-					self.rotationReprojectionShader:send("minMultipliedAdditions", consts.volCamRotReprojMinAdditions)
+					local extra = 1.4
+					basePrevToNewLerp = math.min(1, basePrevToNewLerp * extra)
 
-					self.rotationReprojectionShader:send("radianceIn", self.screenCanvasses.tempVolumetricRadianceCanvas)
-					self.rotationReprojectionShader:send("transmittanceIn", self.screenCanvasses.tempVolumetricTransmittanceCanvas)
-					self.rotationReprojectionShader:send("additionsIn", self.screenCanvasses.tempVolumetricAddCountCanvas)
-					self.rotationReprojectionShader:send("radianceOut", pointLayer.volumetricCanvas)
-					self.rotationReprojectionShader:send("transmittanceOut", pointLayer.volumetricTransmittanceCanvas)
-					self.rotationReprojectionShader:send("additionsOut", pointLayer.volumetricAddCountCanvas)
-					self.rotationReprojectionShader:send("size", {self.volumetricCanvasWidth, self.volumetricCanvasHeight})
-					local w, h = self.rotationReprojectionShader:getLocalThreadgroupSize()
-					love.graphics.dispatchThreadgroups(self.rotationReprojectionShader,
-						math.ceil(self.volumetricCanvasWidth / w),
-						math.ceil(self.volumetricCanvasHeight / h)
-					)
+					local first = mathsies.mat4.transform(mathsies.vec3(), mathsies.quat(), mathsies.vec3(1, -1, 1)) -- Why is this needed...
+					reprojectionMatrix = mathsies.mat4.inverse(first) * pointLayer.volumetricCanvasCameraInfo.skyToClip * clipToSky * first
+					reprojecting = true
 				end
 			end
 		end
@@ -245,7 +237,6 @@ function game:drawCelestialAndShip(POVEntity)
 		volumetricShader:send("size", {pointLayer.volumetricCanvas:getDimensions()})
 		volumetricShader:send("resultCanvas", pointLayer.volumetricCanvas)
 		volumetricShader:send("resultTransmittanceCanvas", pointLayer.volumetricTransmittanceCanvas)
-		volumetricShader:send("additionCountCanvas", pointLayer.volumetricAddCountCanvas)
 		volumetricShader:send("rayStepVariance", 1)
 		volumetricShader:send("raySeed", love.math.random(0, 2 ^ 32 - 1))
 		volumetricShader:send("fadeInRadius", fullyVolumetricRadiusProperUnits * distanceUnitScale)
@@ -258,9 +249,8 @@ function game:drawCelestialAndShip(POVEntity)
 				parentOrientation
 			)
 		)})
-		volumetricShader:send("additionCountToGetMin", consts.volumetricPixelAdditionsToGetMinSteps)
-		volumetricShader:send("rayStepsMin", consts.volumetricMinSteps)
-		volumetricShader:send("rayStepsNoAdditions", consts.volumetricMaxSteps)
+		volumetricShader:send("maxStepsOld", consts.volumetricMaxStepsOld)
+		volumetricShader:send("maxStepsNew", consts.volumetricMaxStepsNew)
 		volumetricShader:send("shapeRadii", {mathsies.vec3.components(distanceUnitScale * parentObjectRadii)})
 		if volumetricShader:hasUniform("baseEmission") then
 			volumetricShader:send("baseEmission", {
@@ -273,6 +263,14 @@ function game:drawCelestialAndShip(POVEntity)
 		if volumetricShader:hasUniform("attenuationMultiplier") then
 			volumetricShader:send("attenuationMultiplier", attenuationMultiplier / distanceUnitScale)
 		end
+		volumetricShader:send("reprojecting", reprojecting)
+		if reprojecting then
+			volumetricShader:send("reprojectMatrix", {mathsies.mat4.components(reprojectionMatrix)})
+			volumetricShader:send("radianceIn", self.screenCanvasses.tempVolumetricRadianceCanvas)
+			volumetricShader:send("transmittanceIn", self.screenCanvasses.tempVolumetricTransmittanceCanvas)
+		end
+		print(pointLayer.name, resetVolumetrics and 1 or basePrevToNewLerp)
+		volumetricShader:send("basePrevToNewLerp", resetVolumetrics and 1 or basePrevToNewLerp)
 		local w, h = volumetricShader:getLocalThreadgroupSize()
 		love.graphics.dispatchThreadgroups(volumetricShader,
 			math.ceil(pointLayer.volumetricCanvas:getWidth() / w),
@@ -742,7 +740,6 @@ function game:drawCelestialAndShip(POVEntity)
 			love.graphics.setShader(self.drawVolumetricShader)
 			self.drawVolumetricShader:send("transmittanceCanvas", transmittanceCanvas)
 			self.drawVolumetricShader:send("objectTransmittanceCanvas", pointLayer.volumetricTransmittanceCanvas)
-			self.drawVolumetricShader:send("additions", pointLayer.volumetricAddCountCanvas)
 			self.drawVolumetricShader:send("scale", consts.volumetricCanvasScale)
 			love.graphics.draw(pointLayer.volumetricCanvas, 0, 0, 0, 1 / consts.volumetricCanvasScale)
 			love.graphics.setShader()
