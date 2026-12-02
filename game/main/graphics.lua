@@ -7,7 +7,8 @@ local game = {}
 
 function game:draw()
 	local POVEntity = self.players[1]
-	self:drawCelestialAndShip(POVEntity)
+	local shipLocation = self.locations[consts.locationIds.ship]
+	self:drawCelestialAndShip(POVEntity, shipLocation, self.ship.orientation)
 
 	love.graphics.setCanvas()
 	love.graphics.setShader(self.spectralToRGBShader)
@@ -16,7 +17,9 @@ function game:draw()
 	love.graphics.setShader()
 end
 
-function game:drawCelestialAndShip(POVEntity)
+function game:drawCelestialAndShip(POVEntity, location, shipOrientation)
+	self:setAllPointLayersToLocation(location)
+
 	local tempOpacityCanvas = self.screenCanvasses.tempOpacityCanvas
 	love.graphics.setCanvas(tempOpacityCanvas)
 	love.graphics.clear(0, 0, 0, 0) -- Gets added to per-object
@@ -50,12 +53,12 @@ function game:drawCelestialAndShip(POVEntity)
 	self.pointDrawablesShader:send("scale", scaleToGetAngularRadius)
 
 	-- Camera info
-	local cameraPositionFull = self.ship.position + bm.vec3( -- NOTE: Position of POV entity is assumed to be relative to ship
+	local cameraPositionFull = location.position + bm.vec3( -- NOTE: Position of POV entity is assumed to be relative to ship
 		POVEntity.position.x,
 		POVEntity.position.y,
 		POVEntity.position.z
 	)
-	local cameraOrientation = self.ship.orientation * POVEntity.orientation
+	local cameraOrientation = shipOrientation * POVEntity.orientation
 	local cameraVerticalFOV = POVEntity.verticalFOV
 	local diagonalFOV = 2 * math.atan(math.sqrt(1 ^ 2 + aspectRatio ^ 2) * math.tan(cameraVerticalFOV / 2))
 
@@ -163,7 +166,7 @@ function game:drawCelestialAndShip(POVEntity)
 				pointLayer.volumetricCanvasCameraInfo.position ~= cameraPositionFull or
 				-- pointLayer.volumetricCanvasCameraInfo.orientation ~= cameraOrientation or
 				pointLayer.volumetricCanvasCameraInfo.verticalFOV ~= cameraVerticalFOV or
-				pointLayer.volumetricCanvasCameraInfo.brightnessMultiplier ~= consts.celestialRadianceMultiplier
+				pointLayer.volumetricCanvasCameraInfo.brightnessMultiplier ~= self.celestialRadianceMultiplier
 			then
 				-- TODO: Figure out what to do when translating
 				local original = love.graphics.getCanvas()
@@ -215,7 +218,7 @@ function game:drawCelestialAndShip(POVEntity)
 			position = bm.vec3.clone(cameraPositionFull),
 			orientation = mathsies.quat.clone(cameraOrientation),
 			verticalFOV = cameraVerticalFOV,
-			brightnessMultiplier = consts.celestialRadianceMultiplier,
+			brightnessMultiplier = self.celestialRadianceMultiplier,
 
 			skyToClip = skyToClip,
 			clipToSky = clipToSky
@@ -240,7 +243,7 @@ function game:drawCelestialAndShip(POVEntity)
 		end
 
 		local layerMul = layerObjectMultipliers[pointLayer.parentPointLayer or "fixedParent"]
-		volumetricShader:send("brightnessMultiplier", consts.celestialRadianceMultiplier * layerMul)
+		volumetricShader:send("brightnessMultiplier", self.celestialRadianceMultiplier * layerMul)
 		volumetricShader:send("preNormaliseCornerDirs", unpack(cornerDirs))
 		volumetricShader:send("size", {pointLayer.volumetricCanvas:getDimensions()})
 		volumetricShader:send("resultCanvas", pointLayer.volumetricCanvas)
@@ -285,7 +288,7 @@ function game:drawCelestialAndShip(POVEntity)
 		if layerMul ~= 1 then
 			local dist = bm.mapm.tonumber(bm.vec3.length(cameraPositionFullRelative))
 			local pointMul = 1 - layerMul
-			local radiance = {mathsies.vec3.components(currentObject.radiantIntensity / dist ^ 2 * pointRadianceCalcConst * consts.celestialRadianceMultiplier * pointMul)}
+			local radiance = {mathsies.vec3.components(currentObject.radiantIntensity / dist ^ 2 * pointRadianceCalcConst * self.celestialRadianceMultiplier * pointMul)}
 			local direction = mathsies.vec3.rotate(mathsies.vec3.normalise(-bm.vec3.toMathsiesVec3(cameraPositionFullRelative)), mathsies.quat.inverse(cameraOrientation))
 			self:addMiscPointWithCurrentTransmittanceCanvas(direction, radiance, cameraToClip)
 		end
@@ -370,7 +373,7 @@ function game:drawCelestialAndShip(POVEntity)
 		preparationShader:send("worldToCameraDirection", worldToCameraDirection)
 		preparationShader:send("totalTransmittanceCanvas", transmittanceCanvas)
 		preparationShader:send("pointAttenuationTexture", pointAttenuationTexture)
-		preparationShader:send("radianceCalcConst", pointRadianceCalcConst * consts.celestialRadianceMultiplier)
+		preparationShader:send("radianceCalcConst", pointRadianceCalcConst * self.celestialRadianceMultiplier)
 		preparationShader:send("chunkBufferSideLength", pointLayer.chunkBufferSideLength)
 		preparationShader:send("viewMinPosInChunkBuffer", {
 			(cameraPosition.x - pointLayer.chunkBufferSideLength / 2) % pointLayer.chunkBufferSideLength,
@@ -689,7 +692,7 @@ function game:drawCelestialAndShip(POVEntity)
 				if body.type == "star" then -- TODO: Calculate radiance of distant planets (when we even have any)
 					radiantIntensity = body.radiantIntensity
 				end
-				local radiance = radiantIntensity / distance ^ 2 * consts.celestialRadianceMultiplier * pointMul * pointRadianceCalcConst
+				local radiance = radiantIntensity / distance ^ 2 * self.celestialRadianceMultiplier * pointMul * pointRadianceCalcConst
 				local radianceTable = {mathsies.vec3.components(radiance)}
 				self:addMiscPointWithCurrentTransmittanceCanvas(worldToCameraStationary * direction, radianceTable, cameraToClip)
 			end
@@ -708,7 +711,7 @@ function game:drawCelestialAndShip(POVEntity)
 				end
 				bodyShader:send("preNormaliseCornerDirs", unpack(cornerDirs))
 				bodyShader:send("size", {lightCanvas:getDimensions()})
-				bodyShader:send("outputMultiplier", consts.celestialRadianceMultiplier * fullMul)
+				bodyShader:send("outputMultiplier", self.celestialRadianceMultiplier * fullMul)
 				bodyShader:send("bodyPosition", {mathsies.vec3.components(body.position)})
 				bodyShader:send("bodyRadius", body.radius)
 				bodyShader:send("cameraPosition", {mathsies.vec3.components(cameraPositionRelative)})
@@ -766,6 +769,8 @@ function game:drawCelestialAndShip(POVEntity)
 	love.graphics.setBlendMode("alpha")
 	love.graphics.setShader()
 	love.graphics.setCanvas()
+
+	self:setAllPointLayersToLocation(nil)
 end
 
 function game:handleObjectTransmittance()

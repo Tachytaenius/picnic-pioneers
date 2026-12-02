@@ -134,6 +134,11 @@ function consts.loadAll()
 
 	consts.noAttenuationShapeTypeName = "noAttenuation"
 
+	consts.locationIds = util.makeBidirectional({
+		"ship",
+		"wormholeOtherSide"
+	})
+
 	-- Buffer formats
 
 	consts.intBufferFormat = {
@@ -218,13 +223,11 @@ function consts.loadAll()
 	consts.POVFarDistance = 1000
 	consts.POVNearDistance = 0.01
 
-	consts.maxPointLights = 16
+	consts.maxPointLights = 6
 	consts.shadowCubemapNearDistance = 0.01
 	consts.shadowCubemapSideLength = 512
 	consts.shadowColourCubemapFormat = "rgba16f"
 	consts.pointLightCutoffRadiance = 1e4
-
-	consts.celestialRadianceMultiplier = 1e13
 
 	consts.pointLayerShapeTypeAmountIntegralMaxThreads = 7
 	consts.shapeIntegralThreadTimeout = 1

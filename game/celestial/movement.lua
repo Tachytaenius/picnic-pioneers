@@ -7,16 +7,16 @@ local consts = require("consts")
 
 local game = {}
 
-function game:getGravityWellSlowdownFactor()
-	local result = self.pointLayerGravityWellSlowdownFactor
-	local lastPointLayer = self.pointLayers[#self.pointLayers]
-	if lastPointLayer.currentObject then
-		local obj = lastPointLayer.currentObject
-		local shipPosRelative = bm.vec3.toMathsiesVec3(self.ship.position - obj.position)
+function game:getGravityWellSlowdownFactor(location)
+	local result = location.pointLayerGravityWellSlowdownFactor
+	local lastLayerLocationInfo = location.layers[#self.pointLayers]
+	if lastLayerLocationInfo.currentObject then
+		local obj = lastLayerLocationInfo.currentObject
+		local shipPosRelative = bm.vec3.toMathsiesVec3(location.position - obj.position)
 		if not obj.bodies then
 			local dist = #shipPosRelative
 			if dist > 0 then
-				local mass = lastPointLayer.chunkExtraInfo[obj.chunkBufferIndex].mass[obj.pointId]
+				local mass = lastLayerLocationInfo.chunkExtraInfo[obj.chunkBufferIndex].mass[obj.pointId]
 				result = result + mass * dist ^ consts.slowdownDistanceExponent
 			end
 		else
@@ -31,8 +31,9 @@ function game:getGravityWellSlowdownFactor()
 	return consts.gravitationalConstant * result
 end
 
-function game:getMaxMovementSpeed()
-	local factor = self:getGravityWellSlowdownFactor()
+function game:getMaxShipMovementSpeed()
+	local shipLocation = self.locations[consts.locationIds.ship]
+	local factor = self:getGravityWellSlowdownFactor(shipLocation)
 	if factor > 0 then
 		return consts.gravityMovementRate / factor ^ consts.gravityFactorExponent
 	end
@@ -93,11 +94,11 @@ function game:handleShipMovement(dt)
 		translation, rotation = mathsies.vec3(), mathsies.vec3()
 	end
 
-	local maxSpeed = self:getMaxMovementSpeed()
+	local maxSpeed = self:getMaxShipMovementSpeed()
 	-- TEMP. Consider how velocity would work with this system?
 	local speed = (love.keyboard.isDown("lshift") and 25 or 1) * maxSpeed
 	if love.keyboard.isDown("lctrl") then
-		speed = 1e27
+		speed = 7.5e27
 	end
 	local displacement = mathsies.vec3.rotate(util.normaliseOrZero(translation), self.ship.orientation) * speed * dt
 	self.ship.position = self.ship.position + displacement

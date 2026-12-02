@@ -52,7 +52,7 @@ function love.load(args)
 			startPosStrings[3] = args[i + 2]
 			i = i + 3
 		elseif arg == "--brightnessMultiplier" then
-			consts.celestialRadianceMultiplier = tonumber(args[i])
+			state.celestialRadianceMultiplier = tonumber(args[i])
 			i = i + 1
 		else
 			error("Invalid argument \"" .. arg .. "\"")
@@ -128,10 +128,10 @@ function love.update(dt)
 	-- TEMP (would we want this to be dmath's exp?)
 	local rate = 5
 	if love.keyboard.isDown("-") then
-		consts.celestialRadianceMultiplier = consts.celestialRadianceMultiplier * math.exp(-rate * dt)
+		state.celestialRadianceMultiplier = state.celestialRadianceMultiplier * math.exp(-rate * dt)
 	end
 	if love.keyboard.isDown("=") then
-		consts.celestialRadianceMultiplier = consts.celestialRadianceMultiplier * math.exp(rate * dt)
+		state.celestialRadianceMultiplier = state.celestialRadianceMultiplier * math.exp(rate * dt)
 	end
 end
 
@@ -194,9 +194,9 @@ function love.draw()
 		"x: " .. tostring(state.ship.position.x) .. "\n" ..
 		"y: " .. tostring(state.ship.position.y) .. "\n" ..
 		"z: " .. tostring(state.ship.position.z) .. "\n" ..
-		"base max speed: " .. state:getMaxMovementSpeed() .. "\n" ..
-		"radiance multiplier order: " .. math.floor(math.log10(consts.celestialRadianceMultiplier)) .. "\n" ..
-		"radiance multiplier: " .. consts.celestialRadianceMultiplier
+		"base max speed: " .. state:getMaxShipMovementSpeed() .. "\n" ..
+		"radiance multiplier order: " .. math.floor(math.log10(state.celestialRadianceMultiplier)) .. "\n" ..
+		"radiance multiplier: " .. state.celestialRadianceMultiplier
 	)
 end
 

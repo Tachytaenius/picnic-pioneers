@@ -275,19 +275,10 @@ function game:initPointLayers()
 
 	self.slowdownSampleDistribution = initSampleDistribution(consts.shapeSlowdownIntegralHighestStepCount, consts.pointLayerShapeTypeAmountIntegralMaxThreads)
 
-	-- Topmost layer is treated specially
+	-- Topmost layer is treated specially, as are its contained locations (initialised later)
 	-- TODO: Allow it to collapse to a point when sufficiently far away. Since that's just one point there's no need for optimisations like chunks etc. Would definitely be easier if the topmost point layer has a semi-functioning parent point layer for this purpose
 	local topLayer = self:newPointLayer("galaxies", "Galaxies", consts.galaxyLayerChunkSize, consts.maxGalacticDensity, 7, galaxyPointLayerInfo)
 	self:newPointLayer("starSystems", "Star Systems", consts.starLayerChunkSize, consts.maxStellarDensity, 11, starSystemPointLayerInfo)
-
-	self.valueNoiseDataReusableForPointLayers = nil -- If no point layers took this then it now no longer will be used
-
-	self:seedCelestialRNG(self:getGlobalCelestialObjectIdNumbers(
-		consts.idObjectTypes.universe,
-		consts.objectGenerationStages.noiseValues
-	))
-	topLayer:handleThreadedShapeInit("prepare")
-	topLayer:handleThreadedShapeInit("expect")
 
 	local totalMaxPoints = 0
 	for _, pointLayer in ipairs(self.pointLayers) do
@@ -297,7 +288,7 @@ function game:initPointLayers()
 	totalMaxPoints = math.max(1, totalMaxPoints + consts.maxMiscPointDrawables)
 	self.pointDrawableBuffer = love.graphics.newBuffer(consts.pointDrawableBufferFormat, totalMaxPoints, {
 		shaderstorage = true,
-		debugname = "Point Drawable Buffer (Layer)"
+		debugname = "Point Drawable Buffer"
 	})
 
 	-- Checks
@@ -469,6 +460,7 @@ function game:initPointLayers()
 		end
 	    ::continue::
 	end
+
 	-- TODO: Check universe size too (but really it should be its own point layer that only ever has one point?)
 end
 
@@ -720,9 +712,9 @@ function pointLayerFunctions:handleThreadedShapeInit(action)
 		self:randomiseValueNoise("emission")
 		self:randomiseValueNoise("attenuation")
 
-		self.threadedShapeInitWorkInfo = {
+		self.currentLocationLayerInfo.threadedShapeInitWorkInfo = {
 			completed = false,
-			resultChannelSuffix = "Layer" .. self.index
+			resultChannelSuffix = ",Layer:" .. self.name .. ",Location" .. self.currentLocationLayerInfo.location.name
 		}
 
 		local currentObject
@@ -771,7 +763,7 @@ function pointLayerFunctions:handleThreadedShapeInit(action)
 			love.thread.getChannel("shapeAmountDataStageManagerInfo" .. self.threadedShapeInitWorkInfo.resultChannelSuffix):clear() -- This clear shouldn't be necessary
 			love.thread.getChannel("shapeAmountDataStageManagerResult" .. self.threadedShapeInitWorkInfo.resultChannelSuffix):clear() -- This one might be sometimes
 		end
-		self.threadedShapeInitWorkInfo = nil
+		self.currentLocationLayerInfo.threadedShapeInitWorkInfo = nil
 	else
 		error("Unknown handleThreadedShapeInit action " .. action)
 	end
@@ -800,16 +792,42 @@ function pointLayerFunctions:getGlobalCelestialObjectIdParameters(stage, thisLay
 	return objectType, stage, unpack(paramScratch)
 end
 
+function pointLayerFunctions:setCurrentLocation(location)
+	self.currentLocationLayerInfo = location and location.layers[self.index] or nil
+end
+
 function game:clearPointLayers(startIndex)
 	for i = startIndex, #self.pointLayers do
 		local pointLayer = self.pointLayers[i]
-		pointLayer.currentObject = nil
-		if pointLayer.parentPointLayer and not pointLayer.parentPointLayer.currentPotentialObject then
+		local info = pointLayer.currentLocationLayerInfo
+		info.currentObject = nil
+		if pointLayer.parentPointLayer and not pointLayer.parentPointLayer.currentLocationLayerInfo.currentPotentialObject then
 			pointLayer:handleThreadedShapeInit("cancel")
 		end
-		pointLayer.currentPotentialObject = nil
+		info.currentPotentialObject = nil
 	end
 end
+
+local keysRequiringLocation = {
+	currentObject = true, currentPotentialObject = true,
+	-- TODO: More
+}
+local pointLayerMetatable = {
+	__index = function(t, k)
+		local currentLocationInfo = rawget(t, "currentLocationLayerInfo")
+		if keysRequiringLocation[k] and not currentLocationInfo then
+			error("Attempted to index point layer " .. rawget(t, "name") .. " with key " .. tostring(k) .. " without a location loaded")
+		end
+		if currentLocationInfo ~= nil then
+			local fromLocation = currentLocationInfo[k]
+			if fromLocation ~= nil then
+				return fromLocation
+			end
+		end
+
+		return rawget(t, k)
+	end
+}
 
 ---@param name string
 ---@param debugName string
@@ -874,6 +892,7 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 			unsentFeatureNames[name] = true -- For use in chunk extra data
 		end
 	end
+	new.unsentFeatureNames = unsentFeatureNames
 	tryFeature("position", "floatvec3", "POSITION", "sent")
 	tryFeature("radiantIntensity", "floatvec3", "RADIANT_INTENSITY", "sent")
 	tryFeature("shapeTypeSubtypeIds", "uint32vec2", "SHAPE_TYPE_SUBTYPE")
@@ -884,18 +903,43 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 	tryFeature("mass", "float", "MASS")
 	tryFeature("starParams", nil, nil, nil, true)
 
-	new.pointBuffer = love.graphics.newBuffer(new.pointBufferFormat, new.maxPoints, {
+	new.pointPreparationShader = love.graphics.newComputeShader(
+		"#line 1\n" .. love.filesystem.read("shaders/include/points.glsl") ..
+		"#line 1\n" .. love.filesystem.read("shaders/drawing/pointPreparation.glsl"),
+		{
+			defines = defines
+		}
+	)
+
+	local bytesPerFloat = 4
+	new.shapeMassData = love.data.newByteData(bytesPerFloat * consts.shapeSlowdownIntegralDataCount)
+	new.shapeMassDataFFI = ffi.cast("float*", new.shapeMassData:getFFIPointer())
+
+	-- volumetric canvasses are added after initPointLayers in resizeGameScreen (called by initCelestial)
+
+	setmetatable(new, pointLayerMetatable)
+
+	return new
+end
+
+function pointLayerFunctions:newLocationInfo(name)
+	local new = {}
+	local layer = self
+	local gameObj = layer.gameObject
+
+	new.pointBuffer = love.graphics.newBuffer(layer.pointBufferFormat, layer.maxPoints, {
 		shaderstorage = true,
-		debugname = debugName .. " Points"
+		debugname = layer.debugName .. " Points " .. name
 	})
 
 	assert((new.pointBuffer:getElementStride() / consts.bytesPerGPUVar) % 1 == 0, "Something has gone terribly wrong!")
 
-	new.pointData = love.data.newByteData(new.pointBuffer:getElementStride() * new.maxPoints)
+	new.pointData = love.data.newByteData(new.pointBuffer:getElementStride() * layer.maxPoints)
 	new.pointDataFFIFloat = ffi.cast("float*", new.pointData:getFFIPointer())
 	new.pointDataFFIInt = ffi.cast("int32_t*", new.pointData:getFFIPointer())
 	new.pointDataFFIUint = ffi.cast("uint32_t*", new.pointData:getFFIPointer())
 
+	-- NOTE: Some of these should be per layer not per location per layer.
 	new.pointFormatVarCount = 0 -- Considers vec3 as 3 variables etc
 	new.ffiDataTypeFromPointVarIndex = {} -- Determines how to interpret each number
 	new.pointFormatOffsets = {} -- Maps the start of a variable (float, vec3, etc) to its offset in the FFI data array(s)
@@ -923,42 +967,27 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 		end
 	end
 
-	new.pointPreparationShader = love.graphics.newComputeShader(
-		"#line 1\n" .. love.filesystem.read("shaders/include/points.glsl") ..
-		"#line 1\n" .. love.filesystem.read("shaders/drawing/pointPreparation.glsl"),
-		{
-			defines = defines
-		}
-	)
-
-	new.chunkPointCountBuffer = love.graphics.newBuffer(consts.intBufferFormat, new.chunkBufferTotalSize, {
-		shaderstorage = true,
-		debugname = debugName .. " Chunk Point Counts"
-	})
-	new.chunkPointCountData = love.data.newByteData(new.chunkPointCountBuffer:getElementStride() * new.chunkBufferTotalSize)
-	new.chunkPointCountDataFFI = ffi.cast("int32_t*", new.chunkPointCountData:getFFIPointer())
-
 	local maxNoiseValuesEmission = 0
 	local maxNoiseValuesAttenuation = 0
 	local hasNoiseEmission = false
 	local hasNoiseAttenuation = false
-	local relevantShapeTypeSet = new.parentPointLayer and new.parentPointLayer.features.shapeTypeSet
+	local relevantShapeTypeSet = layer.parentPointLayer and layer.parentPointLayer.features.shapeTypeSet
 	if not relevantShapeTypeSet then
-		assert(new.index == 1, "Only the top layer should not have a parent layer")
-		local shapeType = self.pointLayerShapeTypes[new.fixedParentObject.shapeTypeName]
+		assert(layer.index == 1, "Only the top layer should not have a parent layer")
+		local shapeType = gameObj.pointLayerShapeTypes[layer.fixedParentObject.shapeTypeName]
 		if shapeType.noiseInfo then
 			hasNoiseEmission = true
 			maxNoiseValuesEmission = math.max(maxNoiseValuesEmission, shapeType.noiseInfo.requiredValueCount)
 		end
 
-		local shapeType = self.pointLayerShapeTypes[new.fixedParentObject.attenuationShapeTypeName]
+		local shapeType = gameObj.pointLayerShapeTypes[layer.fixedParentObject.attenuationShapeTypeName]
 		if shapeType and shapeType.noiseInfo then
 			hasNoiseAttenuation = true
 			maxNoiseValuesAttenuation = math.max(maxNoiseValuesAttenuation, shapeType.noiseInfo.requiredValueCount)
 		end
 	else
 		for _, shapeTypeInfo in ipairs(relevantShapeTypeSet) do
-			local shapeType = self.pointLayerShapeTypes[shapeTypeInfo.name]
+			local shapeType = gameObj.pointLayerShapeTypes[shapeTypeInfo.name]
 			if shapeType.noiseInfo then
 				hasNoiseEmission = true
 				maxNoiseValuesEmission = math.max(maxNoiseValuesEmission, shapeType.noiseInfo.requiredValueCount)
@@ -966,7 +995,7 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 			if not shapeTypeInfo.attenuationInfo then
 				goto continue
 			end
-			local shapeType = self.pointLayerShapeTypes[shapeTypeInfo.attenuationInfo.name]
+			local shapeType = gameObj.pointLayerShapeTypes[shapeTypeInfo.attenuationInfo.name]
 			if shapeType.noiseInfo then
 				hasNoiseAttenuation = true
 				maxNoiseValuesAttenuation = math.max(maxNoiseValuesAttenuation, shapeType.noiseInfo.requiredValueCount)
@@ -974,23 +1003,23 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 			::continue::
 		end
 	end
-	new.hasNoiseAttenuation = hasNoiseAttenuation
-	new.hasNoiseEmission = hasNoiseEmission
+	layer.hasNoiseAttenuation = hasNoiseAttenuation -- These should be per layer not per location per layer
+	layer.hasNoiseEmission = hasNoiseEmission
 	local function addNoiseData(type, maxNoiseValues)
 		local capitalised = type == "emission" and "Emission" or type == "attenuation" and "Attenuation"
 		new["maxNoiseValues" .. capitalised] = maxNoiseValues
 
 		new["valueNoiseBuffer" .. capitalised] = love.graphics.newBuffer(consts.floatBufferFormat, new["maxNoiseValues" .. capitalised], {
 			shaderstorage = true,
-			debugname = debugName .. " " .. capitalised .. " Noise Values"
+			debugname = layer.debugName .. " " .. capitalised .. " Noise Values " .. name
 		})
 		local requiredSize = new["valueNoiseBuffer" .. capitalised]:getElementStride() * new["maxNoiseValues" .. capitalised]
 		if
-			self.valueNoiseDataReusableForPointLayers and
-			self.valueNoiseDataReusableForPointLayers:getSize() == requiredSize
+			gameObj.valueNoiseDataReusableForPointLayers and
+			gameObj.valueNoiseDataReusableForPointLayers:getSize() == requiredSize
 		then
-			new["valueNoiseData" .. capitalised] = self.valueNoiseDataReusableForPointLayers
-			self.valueNoiseDataReusableForPointLayers = nil
+			new["valueNoiseData" .. capitalised] = gameObj.valueNoiseDataReusableForPointLayers
+			gameObj.valueNoiseDataReusableForPointLayers = nil
 		else
 			new["valueNoiseData" .. capitalised] = love.data.newByteData(requiredSize)
 		end
@@ -1004,41 +1033,51 @@ function game:newPointLayer(name, debugName, chunkSize, maxPointDensity, chunkBu
 	end
 
 	new.chunkExtraInfo = {}
-	for x = 0, new.chunkBufferSideLength - 1 do
-		for y = 0, new.chunkBufferSideLength - 1 do
-			for z = 0, new.chunkBufferSideLength - 1 do
+	for x = 0, layer.chunkBufferSideLength - 1 do
+		for y = 0, layer.chunkBufferSideLength - 1 do
+			for z = 0, layer.chunkBufferSideLength - 1 do
 				local extraInfo = {
 					x = nil,
 					y = nil,
 					z = nil
 				}
-				for name in pairs(unsentFeatureNames) do
+				for name in pairs(layer.unsentFeatureNames) do
 					extraInfo[name] = {}
 				end
-				local chunkBufferIndex = x + y * new.chunkBufferSideLength + z * new.chunkBufferSideLength * new.chunkBufferSideLength
+				local chunkBufferIndex = x + y * layer.chunkBufferSideLength + z * layer.chunkBufferSideLength * layer.chunkBufferSideLength
 				new.chunkExtraInfo[chunkBufferIndex] = extraInfo
 			end
 		end
 	end
 
-	local bytesPerFloat = 4
-	new.shapeMassData = love.data.newByteData(bytesPerFloat * consts.shapeSlowdownIntegralDataCount)
-	new.shapeMassDataFFI = ffi.cast("float*", new.shapeMassData:getFFIPointer())
-
-	-- volumetricCanvas and volumetricAddCountCanvas are added after initPointLayers in resizeGameScreen (called by initCelestial)
+	new.chunkPointCountBuffer = love.graphics.newBuffer(consts.intBufferFormat, layer.chunkBufferTotalSize, {
+		shaderstorage = true,
+		debugname = layer.debugName .. " Chunk Point Counts " .. name
+	})
+	new.chunkPointCountData = love.data.newByteData(new.chunkPointCountBuffer:getElementStride() * layer.chunkBufferTotalSize)
+	new.chunkPointCountDataFFI = ffi.cast("int32_t*", new.chunkPointCountData:getFFIPointer())
 
 	return new
 end
 
 function game:finishHandlingPointLayers(pointLayer)
-	pointLayer.currentObject = nil
+	pointLayer.currentLocationLayerInfo.currentObject = nil
 	self:clearPointLayers(pointLayer.index + 1)
 end
 
-function game:handlePointLayers()
+function game:setAllPointLayersToLocation(location)
+	for _, pointLayer in ipairs(self.pointLayers) do
+		pointLayer:setCurrentLocation(location)
+	end
+end
+
+function game:handlePointLayers(location)
+	self:setAllPointLayersToLocation(location)
+
 	local remakeAll = false
 	for pointLayerIndex, pointLayer in ipairs(self.pointLayers) do
 		local updateChunkCountBuffer = false
+		local locationInfo = pointLayer.currentLocationLayerInfo
 
 		local parentOrigin, parentOrientation
 		if not pointLayer.parentPointLayer then
@@ -1050,7 +1089,7 @@ function game:handlePointLayers()
 			parentOrientation = pointLayer.parentPointLayer.currentObject.orientation
 		end
 		local positionRelative = mathsies.vec3.rotate(bm.vec3.toMathsiesVec3( -- Chunk sides have a length of 1
-			(self.ship.position - parentOrigin) / pointLayer.chunkSize
+			(location.position - parentOrigin) / pointLayer.chunkSize
 		), parentOrientation)
 
 		local minX, maxX, minY, maxY, minZ, maxZ = pointLayer:getBoundingBoxChunks()
@@ -1114,13 +1153,13 @@ function game:handlePointLayers()
 				math.abs(positionRelative.y) > heightChunks + pointLayer.chunkBufferSideLength / 2 or
 				math.abs(positionRelative.z) > depthChunks + pointLayer.chunkBufferSideLength / 2
 			then
-				pointLayer.topLayerOutOfRange = true
-				pointLayer.currentObject = nil
-				pointLayer.currentPotentialObject = nil
+				locationInfo.topLayerOutOfRange = true
+				locationInfo.currentObject = nil
+				locationInfo.currentPotentialObject = nil
 				self:clearPointLayers(pointLayerIndex + 1)
 				break
 			else
-				pointLayer.topLayerOutOfRange = false
+				locationInfo.topLayerOutOfRange = false
 			end
 		end
 		local closestChunkX, closestChunkY, closestChunkZ, closestIdInChunk, closestDistance = pointLayer:getClosestPointIn2x2x2(positionRelative)
@@ -1179,11 +1218,11 @@ function game:handlePointLayers()
 						pointLayer.currentPotentialObject.pointId ~= closestIdInChunk
 					)
 				then
-					pointLayer.currentPotentialObject = nil
+					locationInfo.currentPotentialObject = nil
 					pointLayer.childPointLayer:handleThreadedShapeInit("cancel")
 				end
 
-				pointLayer.currentPotentialObject = pointLayer.currentPotentialObject or {
+				locationInfo.currentPotentialObject = pointLayer.currentPotentialObject or {
 					chunkId = chunkId,
 					pointId = closestIdInChunk,
 					chunkBufferIndex = chunkBufferIndex,
@@ -1238,7 +1277,7 @@ function game:handlePointLayers()
 					pointLayer.childPointLayer:handleThreadedShapeInit("expect")
 				end
 
-				pointLayer.currentObject = {
+				pointLayer.currentLocationLayerInfo.currentObject = {
 					position = objectPosition,
 
 					chunkId = chunkId,
@@ -1314,19 +1353,20 @@ function game:handlePointLayers()
 				remakeAll = true
 			end
 		else
-			pointLayer.currentPotentialObject = nil
+			locationInfo.currentPotentialObject = nil
 			self:finishHandlingPointLayers(pointLayer)
 			break
 		end
 	end
 
 	-- Calculate once per tick, while we know that everything is consistent with the position of the ship when this function was called
-	self.pointLayerGravityWellSlowdownFactor = self:getPointLayerGravityWellSlowdownFactor()
+	location.pointLayerGravityWellSlowdownFactor = self:getPointLayerGravityWellSlowdownFactor(location.position)
+
+	self:setAllPointLayersToLocation(nil)
 end
 
-function game:getPointLayerGravityWellSlowdownFactor()
+function game:getPointLayerGravityWellSlowdownFactor(referencePosition)
 	local total = 0
-	local referencePosition = self.ship.position
 
 	local exponent = consts.slowdownDistanceExponent
 

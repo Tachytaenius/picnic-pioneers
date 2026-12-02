@@ -35,6 +35,8 @@ function game:initCelestial(initParams)
 	self:loadShapeTypes()
 	coroutine.yield()
 	self:initPointLayers()
+	self:initLocations()
+	self.valueNoiseDataReusableForPointLayers = nil -- If no point layers took this then it now no longer will be used
 	coroutine.yield()
 	-- self.starSystemLookupInfoSet = self:makeStarSystemLookupInfoSet()
 
@@ -78,8 +80,46 @@ function game:initCelestial(initParams)
 		orientation = mathsies.quat()
 	}
 
+	self.celestialRadianceMultiplier = 1e14
+
 	-- Initial handlePointLayers call to get everything consistent, including pointLayerGravityWellSlowdownFactor for first handleShipMovement call
-	self:handlePointLayers()
+	local shipLocation = self.locations[consts.locationIds.ship]
+	shipLocation.position = self.ship.position
+	for _, location in ipairs(self.locations) do
+		if not location.active then
+			goto continue
+		end
+		self:handlePointLayers(location)
+	    ::continue::
+	end
+end
+
+function game:initLocations()
+	self.locations = {}
+	for locationIndex, locationName in ipairs(consts.locationIds) do
+		local new = {
+			name = locationName,
+			layers = {}
+		}
+		for layerIndex, layer in ipairs(self.pointLayers) do
+			local layerInfo = layer:newLocationInfo(locationName)
+			new.layers[layerIndex] = layerInfo
+			layerInfo.location = new
+			layer:setCurrentLocation(new)
+			if layerIndex == 1 then
+				self:seedCelestialRNG(self:getGlobalCelestialObjectIdNumbers(
+					consts.idObjectTypes.universe,
+					consts.objectGenerationStages.noiseValues
+				))
+				layer:handleThreadedShapeInit("prepare")
+				layer:handleThreadedShapeInit("expect")
+			end
+			layer:setCurrentLocation(nil)
+		end
+		self.locations[locationIndex] = new
+	end
+
+	self.locations[consts.locationIds.ship].active = true
 end
 
 return game
