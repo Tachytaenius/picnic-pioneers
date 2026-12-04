@@ -69,6 +69,8 @@ end
 local galaxyPointLayerInfo = {
 	chunkObjectType = "galaxyChunk",
 	pointObjectType = "galaxy",
+	volumetricRayResetShapeDist = 1e-4, -- In terms of the shape type, where 1 is the radius of the object
+	volumetricInitialPrevToNewLerp = 0.05,
 	fixedParentObject = {
 		position = consts.galaxyGroupPosition,
 		radii = consts.galaxyGroupScale * mathsies.vec3(1, 1, consts.galaxyGroupZScaleRatio),
@@ -201,7 +203,9 @@ end
 
 local starSystemPointLayerInfo = {
 	chunkObjectType = "starChunk",
-	pointObjectType = "starSystem"
+	pointObjectType = "starSystem",
+	volumetricRayResetShapeDist = 3e-3,
+	volumetricInitialPrevToNewLerp = 0.1
 }
 
 starSystemPointLayerInfo.features = {

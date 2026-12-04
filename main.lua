@@ -31,6 +31,7 @@ end
 function love.load(args)
 	local startPosStrings = {}
 	local quitAfterInit
+	local celestialRadianceMultiplier
 
 	local i = 1
 	while true do
@@ -52,7 +53,7 @@ function love.load(args)
 			startPosStrings[3] = args[i + 2]
 			i = i + 3
 		elseif arg == "--brightnessMultiplier" then
-			state.celestialRadianceMultiplier = tonumber(args[i])
+			celestialRadianceMultiplier = tonumber(args[i])
 			i = i + 1
 		else
 			error("Invalid argument \"" .. arg .. "\"")
@@ -71,12 +72,11 @@ function love.load(args)
 	util.remakeWindow(consts.defaultWindowWidth, consts.defaultWindowHeight)
 
 	initCoroutine = coroutine.create(function() state:initState({
-		shipPosition = bm.vec3(unpack(startPosStrings))
+		shipPosition = bm.vec3(unpack(startPosStrings)),
+		celestialRadianceMultiplier = celestialRadianceMultiplier
 	}) end)
 
 	shouldResize = false
-
-	skipOneUpdate = false
 end
 
 function love.update(dt)
@@ -189,15 +189,23 @@ function love.draw()
 	end
 
 	state:draw()
-	love.graphics.print( -- TEMP
+	local info =
 		"fps: " .. love.timer.getFPS() .. "\n" ..
 		"x: " .. tostring(state.ship.position.x) .. "\n" ..
 		"y: " .. tostring(state.ship.position.y) .. "\n" ..
 		"z: " .. tostring(state.ship.position.z) .. "\n" ..
 		"base max speed: " .. state:getMaxShipMovementSpeed() .. "\n" ..
 		"radiance multiplier order: " .. math.floor(math.log10(state.celestialRadianceMultiplier)) .. "\n" ..
-		"radiance multiplier: " .. state.celestialRadianceMultiplier
-	)
+		"radiance multiplier: " .. state.celestialRadianceMultiplier .. "\n"
+	local stats = love.graphics.getStats()
+	local lines = {}
+	for k, v in pairs(stats) do
+		table.insert(lines, k .. ": " .. v .. "\n")
+	end
+	table.sort(lines)
+	local str = table.concat(lines)
+	info = info .. str
+	love.graphics.print(info)
 end
 
 function love.resize(w, h)

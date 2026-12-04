@@ -48,6 +48,7 @@ function game:setupPrecalcShader(shapeType, attShapeType)
 	defines.RESULT_CANVAS_FORMAT = self.precalcCanvas:getFormat()
 	local volumetricShader = love.graphics.newComputeShader(unpack(volumetricShaderParams))
 
+	volumetricShader:send("previousMultiplier", 1)
 	volumetricShader:send("brightnessMultiplier", 1)
 	volumetricShader:send("size", {self.precalcCanvas:getDimensions()})
 	volumetricShader:send("resultCanvas", self.precalcCanvas)
@@ -300,7 +301,7 @@ function game:countIntensitiesToMeasure()
 					zRatioSamplesThis = 3
 				end
 
-				local scaleSamplesThis = 5
+				local scaleSamplesThis = 4
 
 				local attenuationSamplesThis = not shapeTypeInfo.attenuationInfo and 1 or
 					shapeTypeInfo.attenuationInfo.mulRangeMin == shapeTypeInfo.attenuationInfo.mulRangeMax and 1 or

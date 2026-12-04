@@ -208,17 +208,16 @@ function game:resizeGameScreen(width, height, forceRecreate)
 		format = transmittanceFormat,
 		computewrite = true
 	})
-	self.screenCanvasses.tempVolumetricAddCountCanvas = love.graphics.newCanvas(self.volumetricCanvasWidth, self.volumetricCanvasHeight, {
-	debugname = "Temporary Volumetric Addition Count Canvas",
-		format = "r8ui",
-		computewrite = true
-	})
+	self.screenCanvasses.tempVolumetricRadianceCanvas:setFilter("linear")
+	self.screenCanvasses.tempVolumetricRadianceCanvas:setWrap("clamp", "clamp")
+	self.screenCanvasses.tempVolumetricTransmittanceCanvas:setFilter("linear")
+	self.screenCanvasses.tempVolumetricTransmittanceCanvas:setWrap("clamp", "clamp")
 	for _, pointLayer in ipairs(self.pointLayers) do
 		if pointLayer.volumetricCanvas then
 			pointLayer.volumetricCanvas:release()
 		end
-		if pointLayer.volumetricAddCountCanvas then
-			pointLayer.volumetricAddCountCanvas:release()
+		if pointLayer.volumetricTransmittanceCanvas then
+			pointLayer.volumetricTransmittanceCanvas:release()
 		end
 
 		-- pointLayer.volumetricCanvasCameraInfo = nil -- Not needed since the new canvas is ready for new rays to add in
@@ -232,11 +231,8 @@ function game:resizeGameScreen(width, height, forceRecreate)
 			format = transmittanceFormat,
 			computewrite = true
 		})
-		pointLayer.volumetricAddCountCanvas = love.graphics.newCanvas(self.volumetricCanvasWidth, self.volumetricCanvasHeight, {
-			debugname = pointLayer.debugName .. " Volumetric Addition Count Canvas",
-			format = "r8ui",
-			computewrite = true
-		})
+
+		pointLayer.newlyMadeVolumetricCanvasses = true
 	end
 end
 

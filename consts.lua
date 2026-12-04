@@ -233,7 +233,7 @@ function consts.loadAll()
 	consts.shapeIntegralThreadTimeout = 1
 
 	consts.pointLayerShapeTypeAmountIntegralSteps = 80
-	consts.pointLayerShapeTypeAmountIntegralAverageRepeatCount = 8 -- Skips noiseless shape types
+	consts.pointLayerShapeTypeAmountIntegralAverageRepeatCount = 5 -- Skips noiseless shape types
 
 	consts.lodBoxRange = 2
 	consts.shapeSlowdownIntegralDetail = 7
@@ -250,12 +250,16 @@ function consts.loadAll()
 	consts.shapeSlowdownIntegralDataCount = currentStart
 
 	consts.volumetricCanvasScale = 1
-	consts.volumetricMaxPixelAdditions = 255 -- Shouldn't go above 255
-	consts.volumetricPixelAdditionsToGetMinSteps = 4
-	consts.volumetricMinSteps = 8
-	consts.volumetricMaxSteps = 16
-	consts.volCamRotReprojAdditionsMul = 0.95
-	consts.volCamRotReprojMinAdditions = 16
+	-- Per shape type info:
+	-- volumetricMaxStepsOld
+	-- volumetricMaxStepsNew
+	-- Per point layer:
+	-- volumetricInitialPrevToNewLerp
+	-- volumetricRayResetShapeDist
+	-- Defaults
+	consts.defaultVolumetricMaxRayStepsOld = 6
+	consts.defaultVolumetricMaxRayStepsNew = 12
+	consts.volumetricRotationReprojectionExtraNewBias = 1.4
 
 	consts.starParamCount = 2
 	consts.maxStarsPerSystem = 4
@@ -264,7 +268,7 @@ function consts.loadAll()
 
 	consts.intensityPrecalcThetaSamples = 4
 	consts.intensityPrecalcPhiSamples = 4
-	consts.intensityPrecalcMaxRaySteps = 32
+	consts.intensityPrecalcMaxRaySteps = 24
 	consts.intensityPrecalcCanvasSizePower = 5
 
 	consts.shapeTypeAmountIntegralResultVersion = "1"

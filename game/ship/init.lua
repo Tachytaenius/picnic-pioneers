@@ -25,13 +25,13 @@ function game:initShip()
 	self.players[1] = player1
 	table.insert(self.entities, player1)
 
-	table.insert(self.entities, {
-		position = mathsies.vec3(0, -1, 0),
-		orientation = mathsies.quat(),
-		scale = 12,
-		mesh = util.loadObj("art/shipTest/mesh.obj"),
-		albedo = self:newSpectralImageFromRGB("art/shipTest/texture.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(0, -1, 0),
+	-- 	orientation = mathsies.quat(),
+	-- 	scale = 12,
+	-- 	mesh = util.loadObj("art/shipTest/mesh.obj"),
+	-- 	albedo = self:newSpectralImageFromRGB("art/shipTest/texture.png")
+	-- })
 
 	-- table.insert(self.entities, {
 	-- 	position = mathsies.vec3(2, 0, 3),
@@ -39,31 +39,31 @@ function game:initShip()
 	-- 	mesh = util.loadObj("art/mrTestFace/mesh.obj"),
 	-- 	albedo = self:newSpectralImageFromRGB("art/mrTestFace/texture.png")
 	-- })
-	table.insert(self.entities, {
-		position = mathsies.vec3(-2.5, 3, -1),
-		orientation = mathsies.quat(),
-		mesh = util.loadObj("art/the2/mesh.obj"),
-		albedo = self:newSpectralImageFromRGB("art/the2/texture.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(-2.5, 3, -1),
+	-- 	orientation = mathsies.quat(),
+	-- 	mesh = util.loadObj("art/the2/mesh.obj"),
+	-- 	albedo = self:newSpectralImageFromRGB("art/the2/texture.png")
+	-- })
 
-	table.insert(self.entities, {
-		position = mathsies.vec3(3, 2.5, -3),
-		orientation = mathsies.quat(),
-		mesh = util.loadObj("art/the2/mesh.obj"),
-		albedo = self:newSpectralImageFromRGB("art/the2/texture.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(3, 2.5, -3),
+	-- 	orientation = mathsies.quat(),
+	-- 	mesh = util.loadObj("art/the2/mesh.obj"),
+	-- 	albedo = self:newSpectralImageFromRGB("art/the2/texture.png")
+	-- })
 
-	table.insert(self.entities, {
-		position = mathsies.vec3(0, 15, 12.2),
-		orientation = mathsies.quat(),
-		windowInfo = {
-			-- width = 24,
-			width = 10,
-			height = 18,
-			transmittanceTexture = self:newSpectralImageFromRGB("art/windowTransmittance.png")
-		},
-		albedo = self:newSpectralImageFromRGB("art/windowAlbedo.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(0, 15, 12.2),
+	-- 	orientation = mathsies.quat(),
+	-- 	windowInfo = {
+	-- 		-- width = 24,
+	-- 		width = 10,
+	-- 		height = 18,
+	-- 		transmittanceTexture = self:newSpectralImageFromRGB("art/windowTransmittance.png")
+	-- 	},
+	-- 	albedo = self:newSpectralImageFromRGB("art/windowAlbedo.png")
+	-- })
 	-- table.insert(self.entities, {
 	-- 	position = mathsies.vec3(1.5, -1, 9),
 	-- 	orientation = mathsies.quat(),
@@ -82,12 +82,12 @@ function game:initShip()
 	-- 		transmittanceTexture = self:newSpectralImageFromRGB("art/windowTransmittance.png")
 	-- 	}
 	-- })
-	table.insert(self.entities, {
-		position = mathsies.vec3(2, 1.5, 0),
-		pointLightInfo = {
-			radiantIntensity = self:lightIntensityFromRGBAtDist(mathsies.vec3(1, 1, 1), 10)
-		}
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(2, 1.5, 0),
+	-- 	pointLightInfo = {
+	-- 		radiantIntensity = self:lightIntensityFromRGBAtDist(mathsies.vec3(1, 1, 1), 10)
+	-- 	}
+	-- })
 	-- table.insert(self.entities, {
 	-- 	position = mathsies.vec3(),
 	-- 	pointLightInfo = {
@@ -107,16 +107,16 @@ function game:initShip()
 	-- 	}
 	-- })
 
-	table.insert(self.entities, {
-		position = mathsies.vec3(-2, 3, 3),
-		orientation = mathsies.quat.fromAxisAngle(mathsies.vec3(0, 1.5, 0)),
-		windowInfo = {
-			width = 5,
-			height = 5,
-			transmittanceTexture = self:newSpectralImageFromRGB("art/windowTransmittance.png")
-		},
-		albedo = self:newSpectralImageFromRGB("art/windowAlbedo.png")
-	})
+	-- table.insert(self.entities, {
+	-- 	position = mathsies.vec3(-2, 3, 3),
+	-- 	orientation = mathsies.quat.fromAxisAngle(mathsies.vec3(0, 1.5, 0)),
+	-- 	windowInfo = {
+	-- 		width = 5,
+	-- 		height = 5,
+	-- 		transmittanceTexture = self:newSpectralImageFromRGB("art/windowTransmittance.png")
+	-- 	},
+	-- 	albedo = self:newSpectralImageFromRGB("art/windowAlbedo.png")
+	-- })
 
 	-- Graphics init
 

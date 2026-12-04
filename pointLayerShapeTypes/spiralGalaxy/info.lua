@@ -2,6 +2,9 @@ local dmath = require("lib.dmath")
 
 local info = {}
 
+info.volumetricMaxRayStepsOld = 8
+info.volumetricMaxRayStepsNew = 8
+
 info.zScaleRatioMin = 0.08
 info.zScaleRatioMax = 0.2
 local average = (info.zScaleRatioMax + info.zScaleRatioMin) / 2

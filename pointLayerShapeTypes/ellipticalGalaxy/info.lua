@@ -1,5 +1,8 @@
 local info = {}
 
+info.volumetricMaxRayStepsOld = 6
+info.volumetricMaxRayStepsNew = 6
+
 info.valueNoiseInfo = {
 	{
 		countX = 32,

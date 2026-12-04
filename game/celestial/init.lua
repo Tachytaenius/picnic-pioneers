@@ -70,7 +70,6 @@ function game:initCelestial(initParams)
 	self.clearPointAttenuationTexture:setWrap("clamp", "clamp", "clamp")
 
 	self.miscPointAddShader = love.graphics.newComputeShader("shaders/drawing/miscPointAdd.glsl")
-	self.rotationReprojectionShader = love.graphics.newComputeShader("shaders/drawing/rotationReprojection.glsl")
 	self.reprojectionCopyShader = love.graphics.newComputeShader("shaders/drawing/reprojectionCopy.glsl")
 	self.applyTempTransmittanceShader = love.graphics.newComputeShader("shaders/drawing/applyTempTransmittance.glsl")
 
@@ -80,7 +79,7 @@ function game:initCelestial(initParams)
 		orientation = mathsies.quat()
 	}
 
-	self.celestialRadianceMultiplier = 1e14
+	self.celestialRadianceMultiplier = initParams.celestialRadianceMultiplier or 1e14
 
 	-- Initial handlePointLayers call to get everything consistent, including pointLayerGravityWellSlowdownFactor for first handleShipMovement call
 	local shipLocation = self.locations[consts.locationIds.ship]

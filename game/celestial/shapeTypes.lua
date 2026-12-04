@@ -387,6 +387,9 @@ function game:loadShapeTypes()
 			shapeType.constants = info.constants
 			shapeType.parameters = info.parameters or {}
 
+			shapeType.volumetricMaxRayStepsOld = info.volumetricMaxRayStepsOld
+			shapeType.volumetricMaxRayStepsNew = info.volumetricMaxRayStepsNew
+
 			shapeType.needsTrueRatio = info.needsTrueRatio
 			shapeType.attenuation = info.attenuation
 			shapeType.averageAttenuationSpectrumForPrecalc = info.averageAttenuationSpectrumForPrecalc
