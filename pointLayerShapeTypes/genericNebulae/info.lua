@@ -10,6 +10,10 @@ info.averageAttenuationSpectrumForPrecalc = true -- Use less averaging iteration
 
 info.attenuation = true
 
+info.constants = {
+	nebulaMultiplier = 3500
+}
+
 info.parameters = {
 	{
 		name = "nebulaExponent",
@@ -18,10 +22,10 @@ info.parameters = {
 		rangeMax = 7
 	},
 	{
-		name = "nebulaMultiplier",
-		samples = 3,
-		rangeMin = 1,
-		rangeMax = 500
+		name = "nebulaThreshold",
+		samples = 2,
+		rangeMin = 0.5,
+		rangeMax = 0.6
 	}
 }
 
@@ -42,9 +46,9 @@ info.valueNoiseInfo = {
 		countZ = 51
 	},
 	{
-		countX = 101,
-		countY = 101,
-		countZ = 101
+		countX = 15,
+		countY = 15,
+		countZ = 15
 	},
 
 	-- Colour
